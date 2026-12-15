@@ -11,7 +11,13 @@ COPY database/ database/
 COPY resources/ resources/
 COPY routes/ routes/
 COPY deploy/ deploy/
-RUN php deploy/configure.php && composer dump-autoload --optimize --no-dev && rm -f .env && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views
+RUN php deploy/configure.php \
+    && rm -f bootstrap/cache/*.php \
+    && composer install --no-dev --optimize-autoloader --no-interaction --no-scripts \
+    && rm -f bootstrap/cache/*.php \
+    && php artisan package:discover --ansi \
+    && rm -f .env \
+    && mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views
 FROM node:22-bookworm-slim AS frontend
 WORKDIR /app
 COPY --from=build /app/package.json /app/vite.config.js ./
