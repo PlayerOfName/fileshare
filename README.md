@@ -1,203 +1,63 @@
-# Файлообменник на Laravel 10
+# FileShare — развёртывание на Render
 
-Учебное веб-приложение (практическое задание, тема № 6 «Файлообменник»).
+Исходный проект из fileshare.zip (Laravel 10, Laravel UI, encore/laravel-admin). Исходная инструкция сохранена в README-original.md. Dockerfile автоматически создаёт отсутствующее ядро Laravel, устанавливает зависимости, генерирует формы авторизации и собирает Bootstrap/Vite. На компьютере не нужны PHP, Composer или Node.js. Это сборочный комплект, а не архив с установленным vendor. Версии зависимостей разрешаются при сборке, lock-файлы пока не зафиксированы.
 
-Пользователи регистрируются, загружают файлы, получают ссылку для скачивания,
-комментируют и оценивают чужие файлы. Администратор в панели laravel-admin
-модерирует файлы и комментарии, ведёт категории и блокирует пользователей.
+## 1. GitHub (Windows)
+Распакуйте архив в отдельную папку, откройте её в PowerShell. В текущей папке должен находиться Dockerfile (`dir -Force`). Создайте пустой приватный репозиторий на https://github.com/new, без README и .gitignore. Выполните:
 
-Стек: PHP 8.1+, Laravel 10, MySQL (XAMPP) или PostgreSQL, Laravel UI (Bootstrap 5), encore/laravel-admin.
-
----
-
-## Что лежит в архиве
-
-Архив содержит только файлы, написанные для проекта. Их копируют поверх
-свежего проекта Laravel 10 (шаги ниже). Совпадающие файлы нужно заменить.
-
+```powershell
+git init
+git branch -M main
+git add .
+git status
+git commit -m "Prepare FileShare for Render"
+git remote add origin https://github.com/USERNAME/fileshare.git
+git push -u origin main
 ```
-app/
-  Admin/                       ← админ-панель (laravel-admin)
-    bootstrap.php
-    routes.php
-    Controllers/HomeController.php      статистика
-    Controllers/UploadController.php    модерация файлов
-    Controllers/CategoryController.php  категории
-    Controllers/CommentController.php   модерация комментариев
-    Controllers/UserController.php      пользователи, блокировка
-  Http/Controllers/
-    UploadController.php       ← контроллер ресурса «Файлы» + скачивание
-    CommentController.php
-    RatingController.php
-  Http/Requests/               ← валидация форм загрузки и редактирования
-  Models/                      ← User, Category, Upload, Comment, Rating, Download
-  Policies/UploadPolicy.php    ← права доступа
-  Providers/AppServiceProvider.php
-database/
-  migrations/                  ← 6 миграций
-  seeders/DatabaseSeeder.php   ← тестовые категории, пользователи, файлы
-  seeders/AdminMenuSeeder.php  ← пункты меню админки
-resources/views/
-  layouts/app.blade.php        ← общий макет
-  uploads/                     ← index, show, create, edit, my, _form
-routes/web.php                 ← маршруты сайта
-.env.example
-```
+Если Git просит имя и email, задайте `git config --global user.name "Your Name"` и `git config --global user.email "your-email"`. Не публикуйте .env и ключи.
 
----
+## 2. База данных
+В https://dashboard.render.com создайте New → Postgres, регион Frankfurt, бесплатный план при наличии. Скопируйте внутренний hostname, database, username, password и port. Бесплатная БД Render ограничена по сроку; перед истечением сделайте резервную копию. Альтернатива — внешний PostgreSQL (например Neon, с DB_SSLMODE=require при необходимости). Не используйте MySQL-строку подключения в PostgreSQL.
 
-## Установка по этапам задания
+## 3. Web Service
+New → Web Service → подключите GitHub → выберите репозиторий. Runtime Docker, branch main, region Frankfurt, plan Free, Dockerfile ./Dockerfile, root directory пустой. Либо New → Blueprint с render.yaml (база создаётся отдельно). Укажите переменные в Environment до первого запуска:
 
-### Этап 2. Окружение
-
-Установите:
-
-- **XAMPP** с PHP 8.1 или новее (Apache + MySQL): https://www.apachefriends.org
-- **Composer**: https://getcomposer.org
-- **Node.js** LTS: https://nodejs.org
-- **Git**: https://git-scm.com
-
-Проверка в терминале:
-
-```bash
-php -v
-composer -V
-node -v
-npm -v
-git --version
-```
-
-В `php.ini` (XAMPP → Apache → Config → PHP (php.ini)) раскомментируйте
-`extension=fileinfo` и `extension=zip`, а также увеличьте лимиты загрузки:
-
-```ini
-upload_max_filesize = 25M
-post_max_size = 30M
-```
-
-### Этап 3. База данных
-
-phpMyAdmin (http://localhost/phpmyadmin) → «Создать БД» → имя `fileshare`,
-сравнение `utf8mb4_unicode_ci`.
-
-Для PostgreSQL: в pgAdmin создайте базу `fileshare`.
-
-### Этап 4. Разворачивание проекта через Composer
-
-```bash
-composer create-project laravel/laravel:^10.0 fileshare
-cd fileshare
-```
-
-### Этап 5. Окружение проекта (.env)
-
-Откройте `.env` и пропишите (пример — в `.env.example` из архива):
-
-```env
-APP_NAME="Файлообменник"
-DB_CONNECTION=mysql
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_DATABASE=fileshare
-DB_USERNAME=root
-DB_PASSWORD=
-```
-
-В `config/app.php` поменяйте `'timezone' => 'Europe/Moscow'` и `'locale' => 'ru'`.
-
-Русские сообщения валидации (необязательно):
-
-```bash
-composer require laravel-lang/common --dev
-php artisan lang:add ru
-```
-
-### Этап 8 (начало). Laravel UI и авторизация
-
-Ставим заранее, потому что пакет создаёт шаблоны, которые потом дополняются файлами из архива:
-
-```bash
-composer require laravel/ui
-php artisan ui bootstrap --auth
-npm install
-npm run build
-```
-
-### Копирование файлов проекта
-
-Скопируйте содержимое архива в папку `fileshare` и согласитесь на замену
-(`app/Models/User.php`, `routes/web.php`, `resources/views/layouts/app.blade.php`,
-`app/Providers/AppServiceProvider.php`, `database/seeders/DatabaseSeeder.php`).
-
-### Этап 6. Миграции и данные
-
-```bash
-php artisan migrate
-php artisan db:seed      # тестовые данные (необязательно)
-```
-
-Данные можно добавить и вручную через phpMyAdmin: таблица `categories` →
-«Вставить». Тестовые аккаунты после сидера: `user@example.com` / `password`
-и `anna@example.com` / `password`.
-
-### Этап 7. Контроллер ресурса
-
-Контроллер уже есть в архиве. Его создавали командой:
-
-```bash
-php artisan make:controller UploadController --resource --model=Upload
-```
-
-Методы: `index`, `create`, `store`, `show`, `edit`, `update`, `destroy`, плюс `my` и `download`.
-
-### Этап 9. Маршрутизация
-
-Все маршруты сайта находятся в `routes/web.php`. Посмотреть список можно так:
-
-```bash
-php artisan route:list --except-vendor
-```
-
-### Этап 10. Laravel-admin
-
-```bash
-composer require encore/laravel-admin:"1.*"
-php artisan vendor:publish --provider="Encore\Admin\AdminServiceProvider"
-php artisan admin:install
-php artisan db:seed --class=AdminMenuSeeder
-```
-
-> Команда `admin:install` создаёт таблицы `admin_*` и администратора **admin / admin**.
-> Если папка `app/Admin` уже скопирована из архива, команда сообщит
-> «directory already exists». Так и должно быть, наши файлы сохранятся.
-
-В `config/admin.php` можно поменять `'name'`, `'logo'` и `'locale' => 'ru'`.
-
-### Запуск
-
-```bash
-php artisan serve
-```
-
-- Сайт: http://localhost:8000
-- Админ-панель: http://localhost:8000/admin (admin / admin)
-
----
-
-## Проверка функций
-
-1. Зарегистрируйтесь, затем «Загрузить файл»: файл получает статус «На модерации».
-2. Зайдите в `/admin` → «Файлы» и смените статус на «Одобрен» прямо в таблице.
-3. Файл появляется в каталоге. Другой пользователь может скачать его, оставить комментарий и поставить оценку.
-4. Если снять галочку «Показывать в каталоге», файл будет доступен только по ссылке `/files/{код}`.
-5. В админке: скрыть комментарий, заблокировать пользователя (он теряет право загружать, комментировать и оценивать).
-
-## Возможные проблемы
-
-| Ошибка | Решение |
+| Ключ | Значение |
 |---|---|
-| `Vite manifest not found` | выполнить `npm run build` (или `npm run dev` в отдельном окне) |
-| `413 / The file failed to upload` | увеличить `upload_max_filesize` и `post_max_size` в php.ini, перезапустить Apache |
-| `SQLSTATE[HY000] [1049] Unknown database` | создать БД `fileshare` в phpMyAdmin |
-| Нет пунктов меню в админке | `php artisan db:seed --class=AdminMenuSeeder` или добавить вручную в Admin → Menu |
-| Ошибка `doctrine/dbal` при установке laravel-admin | `composer require doctrine/dbal:^3.0`, затем повторить |
+| APP_NAME | FileShare |
+| APP_ENV | production |
+| APP_DEBUG | false |
+| APP_KEY | уникальный ключ, см. ниже |
+| APP_URL | фактический https://имя.onrender.com |
+| DB_CONNECTION | pgsql |
+| DB_HOST | внутренний hostname базы |
+| DB_PORT | 5432 |
+| DB_DATABASE | имя базы |
+| DB_USERNAME | пользователь базы |
+| DB_PASSWORD | пароль базы |
+| ADMIN_PASSWORD | уникальный пароль администратора, минимум 16 символов |
+| SESSION_DRIVER | cookie |
+| SESSION_SECURE_COOKIE | true |
+| CACHE_DRIVER | file |
+| LOG_CHANNEL | stderr |
+| MAIL_MAILER | log |
+| FILESYSTEM_DISK | local (только демонстрация) |
+
+Создайте APP_KEY в PowerShell (не публикуйте вывод):
+```powershell
+$b = New-Object byte[] 32
+$rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($b)
+'base64:' + [Convert]::ToBase64String($b)
+$rng.Dispose()
+```
+Не меняйте APP_KEY при обычном обновлении. Нажмите Deploy. Render сам выдаёт HTTPS. При старте выполняются миграции и безопасный начальный сидер без тестовых пользователей. Админ: /admin, логин admin, пароль ADMIN_PASSWORD. При повторном запуске пароль существующего администратора не перезаписывается; меняйте его через панель.
+
+## 4. Постоянное хранилище (опционально, рекомендуется)
+Локальные файлы бесплатного Render теряются при перезапуске/деплое. Для Cloudflare R2 создайте приватный bucket и ограниченный токен с доступом на чтение/запись объектов только этого bucket. В Environment задайте FILESYSTEM_DISK=s3, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_BUCKET, AWS_DEFAULT_REGION=auto, AWS_ENDPOINT=https://ACCOUNT_ID.r2.cloudflarestorage.com, AWS_USE_PATH_STYLE_ENDPOINT=true. Не включайте публичный доступ к bucket. Скачивание выполняется через контроллер с исходной проверкой прав. Настройте хранилище до загрузки файлов: переключение диска не переносит старые объекты. Проверьте актуальные тарифы и возможные расходы R2.
+
+## 5. Проверка
+Откройте /, /register, /login, /admin. Зарегистрируйте пользователя, загрузите небольшой .txt, одобрите через админ-панель, скачайте как гость, проверьте комментарии и оценки. После повторного деплоя проверьте сохранность БД и файлов (для S3). Почта в режиме log, реальное восстановление пароля требует настройки SMTP. При ошибке смотрите Render → Logs; при ошибке сборки — Events → Deploy logs. Обновления: git add ., git commit, git push.
+
+## Ограничения и статус проверки
+PHP-файлы проверены php -l, скрипт запуска — sh -n. Сборка Docker и интеграционные тесты не выполнялись: в среде подготовки отсутствуют Docker, Composer и доступ к сети. Совместимость Laravel-admin с разрешёнными версиями зависимостей, публикацию его миграций и работу PostgreSQL необходимо проверить по логам первого деплоя. Laravel 10 и исходная админ-панель устарели; Composer в сборке явно разрешает установку версий с известными advisories ради сохранения исходного учебного стека. Это не безопасная конфигурация для публичной эксплуатации: используйте только для закрытой учебной демонстрации без реальных личных данных, затем обновите стек и проведите аудит. Бесплатные планы могут менять условия, спать и иметь лимиты. Проект не опубликован и не развёрнут автоматически.

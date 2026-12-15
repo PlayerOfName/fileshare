@@ -119,11 +119,14 @@ class UploadController extends Controller
 
         // Заменили файл — удаляем старый и снова отправляем на модерацию
         if ($request->hasFile('file')) {
-            Storage::disk('local')->delete($upload->path);
+            $oldPath = $upload->path;
             $data += $this->fileAttributes($request->file('file'));
         }
 
         $upload->update($data);
+        if (isset($oldPath)) {
+            Storage::disk('local')->delete($oldPath);
+        }
 
         return redirect()->route('uploads.show', $upload)->with('status', 'Изменения сохранены.');
     }
