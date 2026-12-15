@@ -19,6 +19,23 @@ class RenderSeeder extends Seeder {
             $role = $roles->where('slug','administrator')->first();
             $rid = $role ? $role->id : $roles->insertGetId(['name'=>'Administrator','slug'=>'administrator','created_at'=>now(),'updated_at'=>now()]);
             DB::table($tables['role_users_table'])->updateOrInsert(['role_id'=>$rid,'user_id'=>$id], []);
+            $permissions = DB::table($tables['permissions_table']);
+
+            $permission = $permissions->where('slug', '*')->first();
+            
+            $pid = $permission ? $permission->id : $permissions->insertGetId([
+                'name' => 'All permission',
+                'slug' => '*',
+                'http_method' => '',
+                'http_path' => '*',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            
+            DB::table($tables['role_permissions_table'])->updateOrInsert([
+                'role_id' => $rid,
+                'permission_id' => $pid,
+            ], []);
             DB::table($tables['menu_table'])->updateOrInsert(['uri'=>'/'], ['parent_id'=>0,'order'=>1,'title'=>'Панель','icon'=>'fa-bar-chart','updated_at'=>now()]);
             $this->call(AdminMenuSeeder::class);
             foreach (['documents'=>'Документы','images'=>'Изображения','archives'=>'Архивы','media'=>'Аудио и видео','study'=>'Учебные материалы'] as $slug=>$name) Category::firstOrCreate(['slug'=>$slug],['name'=>$name]);
